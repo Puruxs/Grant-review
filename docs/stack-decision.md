@@ -1,29 +1,27 @@
-# Stack Decision — Confirm With Project Owner
+# Stack Decision — Confirmed
 
-## Proposed default
+## Confirmed Stack
 
-| Layer | Proposed choice | Reason |
+| Layer | Confirmed choice | Reason |
 |---|---|---|
-| Frontend | React + TypeScript + Vite | Fast SPA workflow and strong typing |
-| Styling | Tailwind CSS | Efficient consistent UI |
-| Backend | Node.js + TypeScript + Express | Familiar, explicit API/service boundaries |
-| Database | PostgreSQL | Relational integrity, transactions, decimal money |
-| ORM | Prisma | Schema/migrations and typed data access |
-| Validation | Zod | Request boundary validation |
-| Tests | Vitest + Supertest | Fast unit/integration coverage |
-| Charts | Recharts | Dashboard charts |
-| Hosting | Select free tiers after local app works | Avoid premature deployment decisions |
+| Frontend | React 18 + TypeScript + Vite | Fast SPA workflow, strict typing, full ecosystem compatibility with Recharts |
+| Styling | Tailwind CSS v4 | Efficient, consistent UI styling |
+| Backend | Node.js 24 + TypeScript + Express | Familiar, explicit API/service boundaries |
+| Database | PostgreSQL (external `DATABASE_URL` in prod, embedded PGlite wire server when `DATABASE_URL` is omitted locally/in tests) | Genuine PostgreSQL semantics (`NUMERIC(12,2)`, partial unique indexes, `FOR UPDATE`, PL/pgSQL triggers) with zero-setup local testing |
+| ORM | Prisma 6 (`@prisma/client`) | Typed data access and schema/migrations |
+| Validation | Zod (`@grant-review/shared`) | Shared request boundary validation and exact decimal money normalization |
+| Tests | Vitest + Supertest | Fast automated integration testing of positive and rejection paths |
+| Charts | Recharts | Dashboard visualizations |
+| Hosting | Free-tier deployment (Render/Vercel/Neon/Supabase ready) | Configured after local verification |
 
 ## Status
 
-**Proposed only — not yet approved.**
-
-The assignment explicitly allows any stack and says the candidate should use what they can explain and work with fastest. Confirm the stack with the project owner before installing dependencies.
+**Confirmed — 2026-12-09.**
 
 ## Decision record
 
-- Owner's preferred stack:
-- Approved stack:
-- Alternatives considered:
-- Why this is the fastest explainable choice:
-- Date confirmed:
+- **Owner's preferred stack:** Approved proposed default stack (`everything is fine just write the code`).
+- **Approved stack:** React 18 + TypeScript + Vite + Tailwind + Recharts; Node.js + TypeScript + Express + Zod + Prisma + PostgreSQL.
+- **Alternatives considered:** Switching to SQLite locally (rejected to keep real PostgreSQL `NUMERIC(12,2)` and PL/pgSQL trigger semantics consistent between tests and production).
+- **Why this is the fastest explainable choice:** Strict TypeScript end-to-end with thin Express routers, Prisma transactions, and embedded PGlite fallback for zero-friction local/CI test execution.
+- **Date confirmed:** 2026-12-09

@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  ownedApplications  Application[]        @relation("ApplicationOwner")
+  reviewerAssigns    Assignment[]         @relation("AssignmentReviewer")
+  createdAssigns     Assignment[]         @relation("AssignmentAssigner")
+  removedAssigns     Assignment[]         @relation("AssignmentRemover")
+  reviews            Review[]
+  conflicts          ConflictOfInterest[]
+  events             ApplicationEvent[]
+  alertDismissals    AlertDismissal[]
+
+  @@map("users")
+}
+
+model FundingRound {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  createdAt    DateTime      @default(now()) @map("created_at")
+  applications Application[]
+
+  @@map("funding_rounds")
+}
+
+model Application {
+  id                    Int       @id @default(autoincrement())
+  applicantOrganization String    @map("applicant_organization")
+  contactEmail          String    @map("contact_email")
+  fundingRoundId        Int       @map("funding_round_id")
+  amountRequested       Decimal   @map("amount_requested") @db.Decimal(12, 2)
+  submissionDate        DateTime  @map("submission_date") @db.Date
+  ownerId               Int       @map("owner_id")
+  status                String    @default("Submitted")
+  decisionOutcome       String?   @map("decision_outcome")
+  decisionNotes         String?   @map("decision_notes")
+  decidedAt             DateTime? @map("decided_at")
+  archivedAt            DateTime? @map("archived_at")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  fundingRound FundingRound         @relation(fields: [fundingRoundId], references: [id])
+  owner        User                 @relation("ApplicationOwner", fields: [ownerId], references: [id])
+  assignments  Assignment[]
+  reviews      Review[]
+  conflicts    ConflictOfInterest[]
+  events       ApplicationEvent[]
+
+  @@index([fundingRoundId])
+  @@index([status])
+  @@index([ownerId])
+  @@index([archivedAt])
+  @@index([submissionDate])
+  @@map("applications")
+}
+
+model Assignment {
+  id            Int       @id @default(autoincrement())
+  applicationId Int       @map("application_id")
+  reviewerId    Int       @map("reviewer_id")
+  assignedById  Int       @map("assigned_by")
+  dueDate       DateTime  @map("due_date") @db.Date
+  assignedAt    DateTime  @default(now()) @map("assigned_at")
+  removedAt     DateTime? @map("removed_at")
+  removedById   Int?      @map("removed_by")
+
+  application     Application      @relation(fields: [applicationId], references: [id])
+  reviewer        User             @relation("AssignmentReviewer", fields: [reviewerId], references: [id])
+  assignedBy      User             @relation("AssignmentAssigner", fields: [assignedById], references: [id])
+  removedBy       User?            @relation("AssignmentRemover", fields: [removedById], references: [id])
+  alertDismissals AlertDismissal[]
+
+  @@index([reviewerId])
+  @@index([dueDate])
+  @@map("assignments")
+}
+
+model Review {
+  id               Int       @id @default(autoincrement())
+  applicationId    Int       @map("application_id")
+  reviewerId       Int       @map("reviewer_id")
+  impactScore      Int       @map("impact_score")
+  feasibilityScore Int       @map("feasibility_score")
+  budgetScore      Int       @map("budget_score")
+  comments         String    @default("")
+  status           String    @default("draft")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  completedAt      DateTime? @map("completed_at")
+
+  application Application @relation(fields: [applicationId], references: [id])
+  reviewer    User        @relation(fields: [reviewerId], references: [id])
+
+  @@unique([applicationId, reviewerId])
+  @@index([applicationId, status])
+  @@map("reviews")
+}
+
+model ConflictOfInterest {
+  id            Int      @id @default(autoincrement())
+  applicationId Int      @map("application_id")
+  reviewerId    Int      @map("reviewer_id")
+  reason        String
+  declaredAt    DateTime @default(now()) @map("declared_at")
+
+  application Application @relation(fields: [applicationId], references: [id])
+  reviewer    User        @relation(fields: [reviewerId], references: [id])
+
+  @@unique([applicationId, reviewerId])
+  @@map("conflicts_of_interest")
+}
+
+model ApplicationEvent {
+  id            Int      @id @default(autoincrement())
+  applicationId Int      @map("application_id")
+  actorId       Int      @map("actor_id")
+  eventType     String   @map("event_type")
+  summary       String
+  metadata      Json?
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  application Application @relation(fields: [applicationId], references: [id])
+  actor       User        @relation(fields: [actorId], references: [id])
+
+  @@index([applicationId, id])
+  @@map("application_events")
+}
+
+model AlertDismissal {
+  id              Int      @id @default(autoincrement())
+  assignmentId    Int      @map("assignment_id")
+  dueDateSnapshot DateTime @map("due_date_snapshot") @db.Date
+  dismissedById   Int      @map("dismissed_by")
+  dismissedAt     DateTime @default(now()) @map("dismissed_at")
+
+  assignment  Assignment @relation(fields: [assignmentId], references: [id])
+  dismissedBy User       @relation(fields: [dismissedById], references: [id])
+
+  @@unique([assignmentId, dueDateSnapshot])
+  @@map("alert_dismissals")
+}
