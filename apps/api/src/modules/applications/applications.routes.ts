@@ -15,6 +15,8 @@ import {
   removeAssignment,
   updateAssignmentDueDate,
 } from '../assignments/assignments.service.js';
+import { transitionApplicationStatus } from './lifecycle.service.js';
+import { upsertReview } from '../reviews/reviews.service.js';
 
 export function createApplicationsRouter(prisma: PrismaClient, jwtSecret: string) {
   const router = Router();
@@ -134,6 +136,29 @@ export function createApplicationsRouter(prisma: PrismaClient, jwtSecret: string
     try {
       const result = await declareConflict(prisma, req.user!, Number(req.params.id), req.body);
       res.status(201).json(result);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/status', requireRole('program_officer'), async (req, res, next) => {
+    try {
+      const detail = await transitionApplicationStatus(
+        prisma,
+        req.user!,
+        Number(req.params.id),
+        req.body
+      );
+      res.json(detail);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.put('/:id/review', requireRole('reviewer'), async (req, res, next) => {
+    try {
+      const detail = await upsertReview(prisma, req.user!, Number(req.params.id), req.body);
+      res.json(detail);
     } catch (err) {
       next(err);
     }
