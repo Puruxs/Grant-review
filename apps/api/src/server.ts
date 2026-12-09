@@ -2,6 +2,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from './config/env.js';
 import { createDatabaseContext } from './db/database.js';
+import { seedIfEmpty } from './db/seed.js';
 import { createApp } from './app.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -13,6 +14,10 @@ async function main() {
     databaseUrl: env.DATABASE_URL,
     pgliteDataDir: env.PGLITE_DATA_DIR,
   });
+  const seeded = await seedIfEmpty(db.prisma);
+  if (seeded) {
+    console.log('Initialized empty database with demo seed data.');
+  }
 
   const port = env.PORT || env.API_PORT;
   const app = createApp({

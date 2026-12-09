@@ -17,6 +17,7 @@ import {
 } from '../assignments/assignments.service.js';
 import { transitionApplicationStatus } from './lifecycle.service.js';
 import { upsertReview } from '../reviews/reviews.service.js';
+import { addApplicationComment } from '../events/events.service.js';
 
 export function createApplicationsRouter(prisma: PrismaClient, jwtSecret: string) {
   const router = Router();
@@ -159,6 +160,17 @@ export function createApplicationsRouter(prisma: PrismaClient, jwtSecret: string
     try {
       const detail = await upsertReview(prisma, req.user!, Number(req.params.id), req.body);
       res.json(detail);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/comments', async (req, res, next) => {
+    try {
+      const appId = Number(req.params.id);
+      await addApplicationComment(prisma, req.user!, appId, req.body);
+      const detail = await getApplicationDetail(prisma, req.user!, appId);
+      res.status(201).json(detail);
     } catch (err) {
       next(err);
     }
