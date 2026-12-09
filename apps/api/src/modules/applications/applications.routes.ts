@@ -9,6 +9,12 @@ import {
   setApplicationArchived,
   updateApplication,
 } from './applications.service.js';
+import {
+  assignReviewer,
+  declareConflict,
+  removeAssignment,
+  updateAssignmentDueDate,
+} from '../assignments/assignments.service.js';
 
 export function createApplicationsRouter(prisma: PrismaClient, jwtSecret: string) {
   const router = Router();
@@ -73,6 +79,61 @@ export function createApplicationsRouter(prisma: PrismaClient, jwtSecret: string
     try {
       const detail = await setApplicationArchived(prisma, req.user!, Number(req.params.id), false);
       res.json(detail);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/:id/assignments', requireRole('program_officer'), async (req, res, next) => {
+    try {
+      const detail = await assignReviewer(prisma, req.user!, Number(req.params.id), req.body);
+      res.status(201).json(detail);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.patch(
+    '/:id/assignments/:assignmentId',
+    requireRole('program_officer'),
+    async (req, res, next) => {
+      try {
+        const detail = await updateAssignmentDueDate(
+          prisma,
+          req.user!,
+          Number(req.params.id),
+          Number(req.params.assignmentId),
+          req.body
+        );
+        res.json(detail);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete(
+    '/:id/assignments/:assignmentId',
+    requireRole('program_officer'),
+    async (req, res, next) => {
+      try {
+        const detail = await removeAssignment(
+          prisma,
+          req.user!,
+          Number(req.params.id),
+          Number(req.params.assignmentId)
+        );
+        res.json(detail);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post('/:id/conflict', requireRole('reviewer'), async (req, res, next) => {
+    try {
+      const result = await declareConflict(prisma, req.user!, Number(req.params.id), req.body);
+      res.status(201).json(result);
     } catch (err) {
       next(err);
     }
