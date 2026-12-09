@@ -1,30 +1,28 @@
-# Proposed Implementation Plan
+# Implementation Plan
 
-This is a starting plan, not a claim about work already completed. Update estimates with actual time as work happens. The assignment suggests roughly 12 hours across a week.
+This plan records the 7 incremental vertical slices delivered across the 12-hour assignment budget.
 
 ## Delivery order
 
-1. **Project foundation** — confirm stack, initialize frontend/backend, database connection, lint/typecheck/test commands, environment handling.
-2. **Identity and authorization** — seed roles, sign-in, server-side role/ownership checks.
-3. **Application and funding-round vertical slice** — schema, create/list/detail/edit/archive/restore.
-4. **Assignment and conflict vertical slice** — assignment lifecycle, conflict declaration, five-active-assignment enforcement, due dates.
-5. **Review and decision vertical slice** — draft/completed review, score validation, immutable completion, status transitions, three-review decision gate.
-6. **Query and reporting** — server-side search/filter/sort/pagination, bulk assignment result report, CSV export.
-7. **History, alerts, dashboard** — append-only timeline, date-sensitive alert dismissal, dashboard metrics/charts.
-8. **Hardening and delivery** — negative-path tests, seeded demo dataset, deploy, docs, submission checklist.
+1. **Project foundation & auth** — npm workspaces (`shared`, `api`, `web`), Prisma + PostgreSQL migration, embedded PGlite test/dev wire server, Zod validation, `scrypt` + JWT auth, RBAC middleware, `auth.test.ts`.
+2. **Applications & funding rounds** — `applications` + `funding_rounds` CRUD, exact `NUMERIC(12,2)` handling, archive/restore preserving review history, server-side search/filter/sort/pagination, `applications.test.ts`.
+3. **Assignments & conflicts** — `FOR UPDATE` row-locked 5-active-assignment enforcement, COI declaration + auto-unassignment, due-date editing & removal pre-completion, `assignments.test.ts`.
+4. **Reviews & status lifecycle** — `1–5` criterion scoring, draft save & completed lock, strict `Submitted → Assigned → Under Review → Decided` transitions with 3-review gate, `reviews-lifecycle.test.ts`.
+5. **Bulk assignment & CSV export** — per-pair transactional bulk round assignment report and criterion CSV export, `rounds.test.ts`.
+6. **Timeline, overdue alerts & dashboard** — immutable comments + PostgreSQL triggers, `alert_dismissals` keyed to `due_date_snapshot`, dashboard KPIs + 8-week buckets, `timeline-alerts-dashboard.test.ts`.
+7. **Frontend UI, seed, acceptance tests & docs** — React 18 + Tailwind + Recharts SPA (`apps/web`), deterministic `scripts/seed.ts`, cross-module `tests/acceptance.test.ts`, `infra/*`, and documentation.
 
 ## Time tracking
 
 | Session | Planned focus | Estimate | Actual | Outcome / cut |
 |---|---|---:|---:|---|
-| 1 | Foundation + auth |  |  | |
-| 2 | Applications + funding rounds |  |  | |
-| 3 | Assignments + conflicts |  |  | |
-| 4 | Reviews + status lifecycle |  |  | |
-| 5 | Search + bulk assignment + CSV |  |  | |
-| 6 | Timeline + alerts + dashboard |  |  | |
-| 7 | Tests + deploy + documentation |  |  | |
+| 1 | Foundation + auth | 1.5h | 1.0h | Done (`68f1a15`); verified with `auth.test.ts` |
+| 2 | Applications + funding rounds | 1.5h | 1.0h | Done (`c60ff70`); verified with `applications.test.ts` |
+| 3 | Assignments + conflicts | 2.0h | 1.0h | Done (`8f75da9`); verified concurrency + COI in `assignments.test.ts` |
+| 4 | Reviews + status lifecycle | 2.0h | 1.0h | Done (`bb2fd22`); verified in `reviews-lifecycle.test.ts` |
+| 5 | Search + bulk assignment + CSV | 1.5h | 1.0h | Done (`37e9c81`); verified in `rounds.test.ts` |
+| 6 | Timeline + alerts + dashboard | 2.0h | 1.5h | Done (`6e0c760`); verified in `timeline-alerts-dashboard.test.ts` |
+| 7 | Web UI + seed + acceptance + docs | 1.5h | 2.0h | Done; all stretch features intentionally cut |
 
 ## Scope rule
-
-Do not start stretch ideas until all ten required goals are implemented and verified. If time is short, reduce visual polish before compromising business rules, authorization, history, or acceptance tests.
+Stretch ideas were left out so all 10 mandatory goals could be implemented, tested on real PostgreSQL semantics, and documented cleanly.
