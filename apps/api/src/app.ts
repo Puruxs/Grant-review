@@ -6,6 +6,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import type { PrismaClient } from '@prisma/client';
 import { AppError } from './errors.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createApplicationsRouter } from './modules/applications/applications.routes.js';
 
 export interface CreateAppOptions {
   prisma: PrismaClient;
@@ -38,6 +39,7 @@ export function createApp({
   });
 
   app.use('/api/auth', createAuthRouter(prisma, jwtSecret, isProd));
+  app.use('/api/applications', createApplicationsRouter(prisma, jwtSecret));
 
   app.use('/api', (req, res) => {
     res.status(404).json({ error: `API route not found: ${req.method} ${req.originalUrl}` });
