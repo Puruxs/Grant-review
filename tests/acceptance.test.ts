@@ -107,4 +107,120 @@ describe('Cross-Module Acceptance Suite (Seeded Demo Dataset)', () => {
       .set('Authorization', `Bearer ${hannahToken}`);
     expect(hannahForbidden.status).toBe(403);
   });
+
+  it('verifies remaining parameter invariants: completed-review preservation on restore, 6th assignment over time after completion, and all Goal 6 filters', async () => {
+    // 1. Goal 2: Archive/restore preserves completed review history
+    const archList = await request(app)
+      .get('/api/applications?search=Oldtown&archived=only')
+      .set('Authorization', `Bearer ${elenaToken}`);
+    const oldtownId = archList.body.items[0].id;
+    const restored = await request(app)
+      .post(`/api/applications/${oldtownId}/restore`)
+      .set('Authorization', `Bearer ${elenaToken}`);
+    expect(restored.status).toBe(200);
+    expect(restored.body.completedReviews).toHaveLength(1);
+    expect(restored.body.completedReviews[0].reviewerName).toBe('Hannah Okafor');
+
+    // 2. Goal 5: Priya is at 5/5 -> blocked -> completes 1 review -> 4/5 -> can be assigned 6th app over time
+    const lakeshore = (
+      await request(app)
+        .get('/api/applications?search=Lakeshore')
+        .set('Authorization', `Bearer ${elenaToken}`)
+    ).body.items[0];
+    const priyaUser = (
+      await request(app)
+        .get('/api/auth/users?role=reviewer')
+        .set('Authorization', `Bearer ${elenaToken}`)
+    ).body.users.find((u: { email: string }) => u.email === 'priya@reviewers.org');
+
+    const blockedAssign = await request(app)
+      .post(`/api/applications/${lakeshore.id}/assignments`)
+      .set('Authorization', `Bearer ${elenaToken}`)
+      .send({ reviewerId: priyaUser.id, dueDate: '2026-12-28' });
+    expect(blockedAssign.status).toBe(409);
+
+    const beacon = (
+      await request(app)
+        .get('/api/applications?search=Beacon')
+        .set('Authorization', `Bearer ${elenaToken}`)
+    ).body.items[0];
+    const completeReview = await request(app)
+      .put(`/api/applications/${beacon.id}/review`)
+      .set('Authorization', `Bearer ${priyaToken}`)
+      .send({
+        impactScore: 5,
+        feasibilityScore: 4,
+        budgetScore: 4,
+        comments: 'Verified pantry operations and budget.',
+        submit: true,
+      });
+    expect(completeReview.status).toBe(200);
+
+    const allowedSixth = await request(app)
+      .post(`/api/applications/${lakeshore.id}/assignments`)
+      .set('Authorization', `Bearer ${elenaToken}`)
+      .send({ reviewerId: priyaUser.id, dueDate: '2026-12-28' });
+    expect(allowedSixth.status).toBe(201);
+    expect(allowedSixth.body.application.status).toBe('Assigned');
+
+    // 3. Goal 6: Search by contact_email + filters (fundingRound, status, ownerId, overdue) + sortBy=status
+    const byEmail = await request(app)
+      .get('/api/applications?search=' + encodeURIComponent('apply@openstagetheater.org'))
+      .set('Authorization', `Bearer ${elenaToken}`);
+    expect(byEmail.status).toBe(200);
+    expect(byEmail.body.total).toBe(1);
+    expect(byEmail.body.items[0].applicantOrganization).toBe('OpenStage Youth Theater Collective');
+
+    const marcus = (
+      await request(app)
+        .get('/api/auth/users?role=program_officer')
+        .set('Authorization', `Bearer ${elenaToken}`)
+    ).body.users.find((u: { email: string }) => u.email === 'marcus@foundation.org');
+
+    const combinedFilter = await request(app)
+      .get(
+        `/api/applications?fundingRound=${encodeURIComponent('Winter 2026 Youth & Education')}&status=Assigned&ownerId=${marcus.id}`
+      )
+      .set('Authorization', `Bearer ${elenaToken}`);
+    expect(combinedFilter.status).toBe(200);
+    expect(combinedFilter.body.total).toBe(1);
+    expect(combinedFilter.body.items[0].applicantOrganization).toBe('Southport Apprenticeship Foundry');
+
+    const overdueFilter = await request(app)
+      .get('/api/applications?overdue=true')
+      .set('Authorization', `Bearer ${elenaToken}`);
+    expect(overdueFilter.status).toBe(200);
+    expect(overdueFilter.body.items.every((a: { overdueAssignmentCount: number }) => a.overdueAssignmentCount > 0)).toBe(true);
+
+    const sortByStatusAsc = await request(app)
+      .get('/api/applications?sortBy=status&sortDir=asc&pageSize=20')
+      .set('Authorization', `Bearer ${elenaToken}`);
+    expect(sortByStatusAsc.status).toBe(200);
+    expect(sortByStatusAsc.body.items[0].status).toBe('Submitted');
+    expect(sortByStatusAsc.body.items.at(-1).status).toBe('Decided');
+
+    // 4. Goal 9: Timeline captures creation, status old->new, assignment, removal, and comments
+    const lakeshoreAssignId = allowedSixth.body.assignments[0].id;
+    await request(app)
+      .delete(`/api/applications/${lakeshore.id}/assignments/${lakeshoreAssignId}`)
+      .set('Authorization', `Bearer ${elenaToken}`);
+    const afterComment = await request(app)
+      .post(`/api/applications/${lakeshore.id}/comments`)
+      .set('Authorization', `Bearer ${elenaToken}`)
+      .send({ comment: 'Reassigning next week.' });
+
+    const types = afterComment.body.timeline.map((e: { eventType: string }) => e.eventType);
+    expect(types).toContain('created');
+    expect(types).toContain('reviewer_assigned');
+    expect(types).toContain('status_changed');
+    expect(types).toContain('reviewer_removed');
+    expect(types).toContain('comment');
+
+    const statusEvt = afterComment.body.timeline.find(
+      (e: { eventType: string }) => e.eventType === 'status_changed'
+    );
+    expect(statusEvt.metadata.oldStatus).toBe('Submitted');
+    expect(statusEvt.metadata.newStatus).toBe('Assigned');
+    expect(statusEvt.actorId).toBeGreaterThan(0);
+  });
 });
